@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#173f35"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="チーム会計"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="少年野球チーム向けの収入・支出・大会・資金造成を管理する会計アプリ"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><title>チーム会計ノート</title>
+<style>
+:root{--green:#17483b;--green2:#246b53;--mint:#eaf3ee;--ink:#1e2b26;--muted:#718078;--line:#dce6df;--bg:#f4f7f5;--red:#b74747;--gold:#b7832e}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
+header{background:linear-gradient(120deg,#12382f,#24634d);color:white;padding:20px 18px 18px}header .brand{font-size:12px;letter-spacing:.14em;opacity:.8}header h1{font-size:22px;margin:6px 0 2px}header p{font-size:12px;margin:0;opacity:.8}
+main{max-width:1050px;margin:auto;padding:16px 14px 92px}.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:-2px}.card{background:white;border:1px solid var(--line);border-radius:14px;padding:13px;min-width:0}.card small{display:block;color:var(--muted);font-size:11px}.card strong{display:block;font-size:clamp(17px,3vw,24px);margin-top:6px;white-space:nowrap}.green{color:var(--green2)}.red{color:var(--red)}
+nav{display:flex;gap:6px;overflow:auto;padding:14px 0 10px;position:sticky;top:0;background:var(--bg);z-index:3}
+nav button,.btn{border:1px solid var(--line);background:white;color:var(--ink);border-radius:10px;padding:10px 13px;font-size:13px;white-space:nowrap;cursor:pointer}
+nav button.active,.btn.primary{background:var(--green);color:white;border-color:var(--green)}
+.panel{display:none}.panel.active{display:block}.sectionhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0}.sectionhead h2{font-size:17px;margin:0}
+.box{background:white;border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:13px}.muted{color:var(--muted);font-size:12px}
+.formgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:11px}label{font-size:12px;color:#526158;display:block}input,select,textarea{width:100%;margin-top:5px;border:1px solid #cfdcd3;border-radius:9px;padding:11px;background:white;color:var(--ink);font:inherit;font-size:14px}textarea{min-height:65px;resize:vertical}.wide{grid-column:1/-1}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:13px}.btn{padding:10px 14px}.btn.danger{color:var(--red);border-color:#e8caca}
+table{width:100%;border-collapse:collapse;font-size:13px;min-width:720px}th,td{padding:11px 9px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{font-size:11px;color:var(--muted);background:#f8faf8;position:sticky;top:0}td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:11px}.tag{display:inline-block;border-radius:20px;padding:3px 8px;background:var(--mint);font-size:11px;color:var(--green)}.tag.out{background:#faeeee;color:var(--red)}
+.filters{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}.summarygrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.barrow{display:grid;grid-template-columns:110px 1fr 90px;gap:8px;align-items:center;font-size:12px;margin:11px 0}.bar{height:9px;background:#edf2ee;border-radius:9px;overflow:hidden}.bar i{display:block;height:100%;background:#4d9875;border-radius:9px}.empty{text-align:center;padding:28px;color:var(--muted);font-size:13px}
+@media(max-width:650px){.cards{grid-template-columns:repeat(2,1fr)}.formgrid{grid-template-columns:repeat(2,1fr)}.filters{grid-template-columns:repeat(2,1fr)}.summarygrid{grid-template-columns:1fr}main{padding-left:10px;padding-right:10px}.card{padding:11px}}
+</style>
+</head>
+<body>
+<header><div class="brand">TEAM FINANCE MANAGEMENT</div><h1>チーム会計ノート</h1><p>収入・支出・大会・資金造成を、ひとつの帳簿で。</p><button id="installPwa" class="btn" style="display:none;margin-top:12px;background:#fff;color:#17483b;border:0">ホーム画面に追加</button></header>
+<main>
+<div id="pwaUpdateNotice" class="box" style="display:none;border-color:#b7832e"><b>新しいバージョンがあります。</b> <button class="btn" onclick="location.reload()">更新する</button></div>
+<div class="cards">
+ <div class="card"><small>現在残高</small><strong id="balance">¥0</strong></div>
+ <div class="card"><small>累計収入</small><strong class="green" id="incomeTotal">¥0</strong></div>
+ <div class="card"><small>累計支出</small><strong class="red" id="expenseTotal">¥0</strong></div>
+ <div class="card"><small>当月収支</small><strong id="monthNet">¥0</strong></div>
+</div>
+<nav>
+<button class="active" data-tab="dashboard">ダッシュボード</button><button data-tab="entry">取引を登録</button><button data-tab="ledger">出納帳</button><button data-tab="summary">集計・報告</button><button data-tab="settings">設定・出力</button>
+</nav>
+<section id="dashboard" class="panel active">
+ <div class="sectionhead"><h2>会計状況</h2><span class="muted" id="todayLabel"></span></div>
+ <div class="summarygrid">
+  <div class="box"><h3 style="font-size:14px;margin:0 0 12px">今月の収支</h3><div id="monthStats" class="muted">取引データはまだありません。</div></div>
+  <div class="box"><h3 style="font-size:14px;margin:0 0 12px">最近の取引</h3><div id="recent" class="muted">取引データはまだありません。</div></div>
+ </div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 8px">会計管理のポイント</h3><div class="muted">・収入と支出は必ず科目を選択して登録します。<br>・年度末は「設定・出力」から残高を確認し、翌年度の期首残高へ引き継ぎます。<br>・領収書番号や保管場所を摘要・メモに記録すると監査や引継ぎがスムーズです。</div></div>
+</section>
+<section id="entry" class="panel">
+ <div class="sectionhead"><h2 id="entryTitle">取引を登録</h2><span class="muted">必須項目は日付・区分・科目・金額</span></div>
+ <div class="box"><form id="entryForm">
+  <input type="hidden" id="editId">
+  <div class="formgrid">
+   <label>取引日<input id="date" type="date" required></label>
+   <label>区分<select id="kind"><option value="income">収入</option><option value="expense">支出</option></select></label>
+   <label>科目<select id="category" required></select></label>
+   <label>金額（円）<input id="amount" type="number" min="1" step="1" required placeholder="例：10000"></label>
+   <label>支払・入金方法<select id="method"><option>現金</option><option>銀行振込</option><option>口座引落</option><option>クレジットカード</option><option>電子決済</option><option>その他</option></select></label>
+   <label>管理先<select id="account"><option>現金</option><option>チーム口座</option><option>その他</option></select></label>
+   <label>摘要<input id="description" required placeholder="例：春季大会参加費"></label>
+   <label>相手先・担当者<input id="party" placeholder="例：大会主催者、保護者名"></label>
+   <label>領収書・証憑番号<input id="receipt" placeholder="例：R8-001"></label>
+   <label class="wide">メモ・保管場所<textarea id="memo" placeholder="用途、参加人数、領収書の保管場所など"></textarea></label>
+  </div>
+  <div class="actions"><button class="btn primary" type="submit">保存する</button><button class="btn" type="button" id="resetForm">入力をクリア</button></div>
+ </form></div>
+ <div class="box"><div class="muted">科目は「設定・出力」で追加・編集できます。取引を修正する場合は出納帳の「編集」を押してください。</div></div>
+</section>
+<section id="ledger" class="panel">
+ <div class="sectionhead"><h2>金銭出納帳</h2><button class="btn primary" id="newEntry">＋ 新規登録</button></div>
+ <div class="filters">
+  <label>年度<select id="filterYear"><option value="">すべて</option></select></label>
+  <label>月<select id="filterMonth"><option value="">すべて</option><option value="01">1月</option><option value="02">2月</option><option value="03">3月</option><option value="04">4月</option><option value="05">5月</option><option value="06">6月</option><option value="07">7月</option><option value="08">8月</option><option value="09">9月</option><option value="10">10月</option><option value="11">11月</option><option value="12">12月</option></select></label>
+  <label>区分<select id="filterKind"><option value="">すべて</option><option value="income">収入</option><option value="expense">支出</option></select></label>
+  <label>科目<select id="filterCategory"><option value="">すべて</option></select></label>
+ </div>
+ <div class="tablewrap"><table><thead><tr><th>日付</th><th>摘要・相手先</th><th>科目</th><th>方法</th><th class="num">収入</th><th class="num">支出</th><th class="num">残高</th><th>操作</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
+ <p class="muted">残高は期首残高を含め、日付順に計算します。同日内は登録順です。</p>
+</section>
+<section id="summary" class="panel">
+ <div class="sectionhead"><h2>集計・会計報告</h2></div>
+ <div class="filters"><label>集計年度<select id="summaryYear"></select></label><label>集計単位<select id="period"><option value="month">月別</option><option value="category">科目別</option></select></label></div>
+ <div class="cards" style="margin:0 0 13px">
+  <div class="card"><small>期首残高</small><strong id="openingView">¥0</strong></div><div class="card"><small>年度収入</small><strong class="green" id="yearIncome">¥0</strong></div><div class="card"><small>年度支出</small><strong class="red" id="yearExpense">¥0</strong></div><div class="card"><small>年度末残高</small><strong id="closingView">¥0</strong></div>
+ </div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px" id="summaryTitle">月別収支</h3><div id="summaryBars"></div></div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px">科目別内訳</h3><div class="tablewrap"><table style="min-width:500px"><thead><tr><th>科目</th><th class="num">収入</th><th class="num">支出</th><th class="num">差引</th></tr></thead><tbody id="categorySummary"></tbody></table></div></div>
+</section>
+<section id="settings" class="panel">
+ <div class="sectionhead"><h2>設定・データ管理</h2></div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px">会計年度・期首残高</h3><div class="formgrid">
+  <label>年度開始月<select id="startMonth"><option value="1">1月</option><option value="4">4月</option></select></label>
+  <label>期首残高（円）<input id="opening" type="number" step="1"></label>
+  <label>期首残高の基準日<input id="openingDate" type="date"></label>
+ </div><div class="actions"><button class="btn primary" id="saveSettings">設定を保存</button></div><p class="muted">期首残高は帳簿の開始時点の現金・預金合計です。前年度の年度末残高を翌年度へ設定してください。二重計上防止のため、繰越金を収入取引として重ねて登録しない運用を推奨します。</p></div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px">科目の管理</h3><div class="formgrid"><label>科目名<input id="newCategory" placeholder="例：遠征交通費"></label><label>対象<select id="newCategoryKind"><option value="both">収入・支出共通</option><option value="income">収入のみ</option><option value="expense">支出のみ</option></select></label></div><div class="actions"><button class="btn" id="addCategory">科目を追加</button></div><div id="categoryList" class="muted" style="margin-top:10px"></div></div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px">Excel・バックアップ</h3><p class="muted">Excel出力は取引一覧・月別集計・科目別集計・設定を含みます。Excelファイルを読み込んで取引を復元することもできます。</p><div class="actions"><button class="btn primary" id="xlsxExport">Excel（.xlsx）出力</button><button class="btn" id="csvExport">CSV出力</button><button class="btn" id="jsonExport">全データをバックアップ</button><label class="btn" style="display:inline-block">バックアップ復元<input id="jsonImport" type="file" accept=".json,application/json" style="display:none"></label><label class="btn" style="display:inline-block">Excel取込<input id="xlsxImport" type="file" accept=".xlsx,.xls" style="display:none"></label></div><p id="xlsxStatus" class="muted"></p></div>
+ <div class="box"><h3 style="font-size:14px;margin:0 0 10px">データの取り扱い</h3><p class="muted">登録内容はこの端末・このブラウザ内に保存されます。別の端末とは自動同期されません。機種変更・ブラウザのデータ削除前に、必ずバックアップを保存してください。複数会計担当者で共有する場合は、定期的にバックアップファイルを共有してください。</p><button class="btn danger" id="clearAll">全取引を削除</button></div>
+</section>
+</main>
+<script>
+const DEFAULT_CATS=[
+{name:"会費",kind:"income"},{name:"寄付・協賛金",kind:"income"},{name:"運営資金造成",kind:"income"},{name:"大会補助金・助成金",kind:"income"},{name:"雑収入",kind:"income"},{name:"繰越金（参考記録）",kind:"income"},
+{name:"備品",kind:"expense"},{name:"消耗品",kind:"expense"},{name:"大会参加費",kind:"expense"},{name:"遠征・交通費",kind:"expense"},{name:"宿泊費",kind:"expense"},{name:"保険料",kind:"expense"},{name:"グラウンド・施設使用料",kind:"expense"},{name:"審判・大会運営費",kind:"expense"},{name:"運営資金造成費",kind:"expense"},{name:"慶弔費",kind:"expense"},{name:"雑費",kind:"expense"}
+];
+const $=id=>document.getElementById(id), yen=n=>"¥"+Number(n||0).toLocaleString("ja-JP"), today=new Date().toISOString().slice(0,10);
+let data=JSON.parse(localStorage.getItem("teamCash_v1")||"null")||{transactions:[],categories:DEFAULT_CATS,settings:{opening:0,openingDate:today,startMonth:4}};
+function save(){localStorage.setItem("teamCash_v1",JSON.stringify(data));renderAll()}
+function fiscalYear(date){let d=new Date(date+"T00:00:00"),m=data.settings.startMonth;return d.getFullYear()-(d.getMonth()+1<m?1:0)}
+function yearRange(y){let m=data.settings.startMonth;return [String(y)+"-"+String(m).padStart(2,"0")+"-01",String(m===1?y:y+1)+"-"+String(m===1?12:m-1).padStart(2,"0")+"-"+String(new Date(m===1?y:y+1,m===1?12:m-1,0).getDate()).padStart(2,"0")]}
+function totals(list){return list.reduce((a,t)=>{a[t.kind]+=Number(t.amount);return a},{income:0,expense:0})}
+function sorted(){return [...data.transactions].sort((a,b)=>a.date.localeCompare(b.date)||a.created-b.created)}
+function fillCats(){let kind=$("kind").value,cs=data.categories.filter(c=>c.kind==="both"||c.kind===kind);$("category").innerHTML=cs.map(c=>`<option>${esc(c.name)}</option>`).join("");$("filterCategory").innerHTML='<option value="">すべて</option>'+data.categories.map(c=>`<option>${esc(c.name)}</option>`).join("")}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function yearOptions(){let ys=new Set([fiscalYear(today)]);data.transactions.forEach(t=>ys.add(fiscalYear(t.date)));let a=[...ys].sort((a,b)=>b-a);["filterYear","summaryYear"].forEach(id=>{let old=$(id).value;$(id).innerHTML=(id==="filterYear"?'<option value="">すべて</option>':"")+a.map(y=>`<option value="${y}">${y}年度</option>`).join("");if(a.includes(Number(old)))$(id).value=old;else if(id==="summaryYear")$(id).value=fiscalYear(today)})}
+function renderTop(){let ts=data.transactions,t=totals(ts),net=t.income-t.expense,month=today.slice(0,7),mt=totals(ts.filter(x=>x.date.startsWith(month)));$("balance").textContent=yen(data.settings.opening+net);$("incomeTotal").textContent=yen(t.income);$("expenseTotal").textContent=yen(t.expense);$("monthNet").textContent=yen(mt.income-mt.expense);$("todayLabel").textContent=today}
+function renderDashboard(){let m=today.slice(0,7),ts=data.transactions.filter(t=>t.date.startsWith(m)),s=totals(ts);$("monthStats").innerHTML=`<div>収入：<b class="green">${yen(s.income)}</b></div><div style="margin-top:8px">支出：<b class="red">${yen(s.expense)}</b></div><div style="margin-top:8px">収支：<b>${yen(s.income-s.expense)}</b></div>`;let recent=sorted().slice(-5).reverse();$("recent").innerHTML=recent.length?recent.map(t=>`<div style="padding:7px 0;border-bottom:1px solid var(--line)">${esc(t.date)}　${esc(t.description)}<b style="float:right">${t.kind==="income"?"+":"−"}${yen(t.amount)}</b></div>`).join(""):"取引データはまだありません。"}
+function renderLedger(){let y=$("filterYear").value,m=$("filterMonth").value,k=$("filterKind").value,c=$("filterCategory").value;let ts=sorted().filter(t=>(!y||fiscalYear(t.date)===Number(y))&&(!m||t.date.slice(5,7)===m)&&(!k||t.kind===k)&&(!c||t.category===c));let balance=Number(data.settings.opening),all=sorted();let bal={};all.forEach(t=>{balance+=t.kind==="income"?Number(t.amount):-Number(t.amount);bal[t.id]=balance});$("ledgerBody").innerHTML=ts.length?ts.map(t=>`<tr><td>${esc(t.date)}</td><td><b>${esc(t.description)}</b><div class="muted">${esc(t.party||"")}</div></td><td><span class="tag ${t.kind==="expense"?"out":""}">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="num green">${t.kind==="income"?yen(t.amount):""}</td><td class="num red">${t.kind==="expense"?yen(t.amount):""}</td><td class="num">${yen(bal[t.id])}</td><td><button class="btn" onclick="editTx('${t.id}')">編集</button> <button class="btn danger" onclick="deleteTx('${t.id}')">削除</button></td></tr>`).join(""):'<tr><td colspan="8" class="empty">該当する取引はありません。</td></tr>'}
+function renderSummary(){let y=Number($("summaryYear").value||fiscalYear(today)),[start,end]=yearRange(y),ts=data.transactions.filter(t=>t.date>=start&&t.date<=end),prior=totals(data.transactions.filter(t=>t.date<start)),s=totals(ts),opening=Number(data.settings.opening)+prior.income-prior.expense;$("openingView").textContent=yen(opening);$("yearIncome").textContent=yen(s.income);$("yearExpense").textContent=yen(s.expense);$("closingView").textContent=yen(opening+s.income-s.expense);
+let groups={};if($("period").value==="month"){for(let i=0;i<12;i++){let d=new Date(y,data.settings.startMonth-1+i,1),key=d.toISOString().slice(0,7);groups[key]=totals(ts.filter(t=>t.date.startsWith(key)))}$("summaryTitle").textContent="月別収支"}else{data.categories.forEach(c=>groups[c.name]=totals(ts.filter(t=>t.category===c.name)));$("summaryTitle").textContent="科目別収支"}
+let vals=Object.entries(groups),max=Math.max(1,...vals.flatMap(([k,v])=>[v.income,v.expense]));$("summaryBars").innerHTML=vals.map(([k,v])=>`<div class="barrow"><span>${esc(k)}</span><div><div class="bar"><i style="width:${v.income/max*100}%"></i></div><div class="bar" style="margin-top:4px"><i style="width:${v.expense/max*100}%;background:#c97878"></i></div></div><span style="text-align:right">${yen(v.income-v.expense)}</span></div>`).join("")+'<div class="muted">緑：収入　赤：支出　右端：差引</div>';
+$("categorySummary").innerHTML=data.categories.map(c=>{let v=totals(ts.filter(t=>t.category===c.name));return `<tr><td>${esc(c.name)}</td><td class="num green">${yen(v.income)}</td><td class="num red">${yen(v.expense)}</td><td class="num">${yen(v.income-v.expense)}</td></tr>`}).join("")}
+function renderSettings(){$("opening").value=data.settings.opening;$("openingDate").value=data.settings.openingDate;$("startMonth").value=data.settings.startMonth;$("categoryList").innerHTML=data.categories.map((c,i)=>`<span class="tag" style="margin:3px">${esc(c.name)}（${c.kind==="both"?"共通":c.kind==="income"?"収入":"支出"}） <a href="#" onclick="removeCat(${i});return false" style="color:#a33;text-decoration:none">×</a></span>`).join("")}
+function renderAll(){fillCats();yearOptions();renderTop();renderDashboard();renderLedger();renderSummary();renderSettings()}
+$("kind").addEventListener("change",fillCats);
+$("entryForm").addEventListener("submit",e=>{e.preventDefault();let id=$("editId").value||crypto.randomUUID();let old=data.transactions.find(t=>t.id===id);let t={id,date:$("date").value,kind:$("kind").value,category:$("category").value,amount:Number($("amount").value),method:$("method").value,account:$("account").value,description:$("description").value.trim(),party:$("party").value.trim(),receipt:$("receipt").value.trim(),memo:$("memo").value.trim(),created:old?.created||Date.now()};if(!t.date||!t.description||!t.amount||t.amount<=0)return alert("日付・摘要・1円以上の金額を入力してください。");if(old)data.transactions=data.transactions.map(x=>x.id===id?t:x);else data.transactions.push(t);$("entryForm").reset();$("date").value=today;$("editId").value="";$("entryTitle").textContent="取引を登録";save();alert("保存しました。")});
+function resetEntry(){$("entryForm").reset();$("date").value=today;$("editId").value="";$("entryTitle").textContent="取引を登録";fillCats()}
+$("resetForm").onclick=resetEntry;$("newEntry").onclick=()=>{resetEntry();switchTab("entry")};
+window.editTx=id=>{let t=data.transactions.find(x=>x.id===id);if(!t)return;switchTab("entry");$("editId").value=id;$("date").value=t.date;$("kind").value=t.kind;fillCats();$("category").value=t.category;$("amount").value=t.amount;$("method").value=t.method;$("account").value=t.account;$("description").value=t.description;$("party").value=t.party;$("receipt").value=t.receipt;$("memo").value=t.memo;$("entryTitle").textContent="取引を編集"};
+window.deleteTx=id=>{if(confirm("この取引を削除します。よろしいですか？")){data.transactions=data.transactions.filter(t=>t.id!==id);save()}};
+window.removeCat=i=>{let name=data.categories[i].name;if(data.transactions.some(t=>t.category===name))return alert("この科目は取引で使用中のため削除できません。");if(confirm(name+"を削除しますか？")){data.categories.splice(i,1);save()}};
+function switchTab(id){document.querySelectorAll(".panel").forEach(p=>p.classList.toggle("active",p.id===id));document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("active",b.dataset.tab===id));renderAll()}
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+["filterYear","filterMonth","filterKind","filterCategory"].forEach(id=>$(id).onchange=renderLedger);$("summaryYear").onchange=renderSummary;$("period").onchange=renderSummary;
+$("saveSettings").onclick=()=>{data.settings={opening:Number($("opening").value||0),openingDate:$("openingDate").value||today,startMonth:Number($("startMonth").value)};save();alert("設定を保存しました。")};
+$("addCategory").onclick=()=>{let n=$("newCategory").value.trim();if(!n)return alert("科目名を入力してください。");if(data.categories.some(c=>c.name===n))return alert("同じ科目名が存在します。");data.categories.push({name:n,kind:$("newCategoryKind").value});$("newCategory").value="";save()};
+function download(blob,name){let a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
+function csvCell(v){return '"'+String(v??"").replace(/"/g,'""')+'"'}
+$("csvExport").onclick=()=>{let rows=[["日付","区分","科目","摘要","金額","入出金方法","管理先","相手先","証憑番号","メモ"],...sorted().map(t=>[t.date,t.kind==="income"?"収入":"支出",t.category,t.description,t.amount,t.method,t.account,t.party,t.receipt,t.memo])];download(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"チーム会計_"+today+".csv")};
+$("jsonExport").onclick=()=>download(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"チーム会計バックアップ_"+today+".json");
+$("jsonImport").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let x=JSON.parse(await f.text());if(!Array.isArray(x.transactions)||!Array.isArray(x.categories)||!x.settings)throw Error();if(confirm("現在のデータをバックアップ内容で置き換えます。よろしいですか？")){data=x;save();alert("復元しました。")}}catch(err){alert("バックアップファイルを読み込めませんでした。")}e.target.value=""};
+$("xlsxExport").onclick=async()=>{if(!window.XLSX){$("xlsxStatus").textContent="Excel機能を読み込み中です。通信環境を確認してください。";await loadXlsx()}if(!window.XLSX){$("xlsxStatus").textContent="Excel出力ライブラリを読み込めません。CSV出力をご利用ください。";return}let X=window.XLSX,wb=X.utils.book_new(),ts=sorted();let tx=[["日付","区分","科目","摘要","金額","入出金方法","管理先","相手先","証憑番号","メモ"],...ts.map(t=>[t.date,t.kind==="income"?"収入":"支出",t.category,t.description,t.amount,t.method,t.account,t.party,t.receipt,t.memo])];X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(tx),"取引一覧");let years=[...new Set(ts.map(t=>fiscalYear(t.date)))].sort();let monthly=[["年度","月","収入","支出","差引"]];years.forEach(y=>{let [st,en]=yearRange(y);for(let i=0;i<12;i++){let d=new Date(y,data.settings.startMonth-1+i,1),key=d.toISOString().slice(0,7),v=totals(ts.filter(t=>t.date.startsWith(key)));monthly.push([y,key,v.income,v.expense,v.income-v.expense])}});X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(monthly),"月別集計");let cat=[["科目","収入","支出","差引"],...data.categories.map(c=>{let v=totals(ts.filter(t=>t.category===c.name));return[c.name,v.income,v.expense,v.income-v.expense]})];X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet(cat),"科目別集計");X.utils.book_append_sheet(wb,X.utils.aoa_to_sheet([["年度開始月",data.settings.startMonth],["期首残高",data.settings.opening],["期首基準日",data.settings.openingDate]]),"設定");X.writeFile(wb,"チーム会計_"+today+".xlsx");$("xlsxStatus").textContent="Excelファイルを出力しました。"};
+$("xlsxImport").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{if(!window.XLSX)await loadXlsx();if(!window.XLSX)throw Error();let wb=XLSX.read(await f.arrayBuffer(),{type:"array"}),ws=wb.Sheets["取引一覧"]||wb.Sheets[wb.SheetNames[0]],rows=XLSX.utils.sheet_to_json(ws,{defval:""});let imported=rows.map((r,i)=>{let kind=String(r["区分"]).includes("収入")?"income":"expense";return{id:crypto.randomUUID(),date:String(r["日付"]).slice(0,10),kind,category:r["科目"]||"雑費",description:r["摘要"]||"Excel取込",amount:Number(r["金額"]),method:r["入出金方法"]||"現金",account:r["管理先"]||"現金",party:r["相手先"]||"",receipt:r["証憑番号"]||"",memo:r["メモ"]||"",created:Date.now()+i}}).filter(t=>t.date&&t.amount>0);if(!imported.length)throw Error();if(confirm(imported.length+"件を追加します。よろしいですか？")){imported.forEach(t=>{if(!data.categories.some(c=>c.name===t.category))data.categories.push({name:t.category,kind:"both"});data.transactions.push(t)});save();alert("Excelから"+imported.length+"件を取り込みました。")}}catch(err){alert("Excelを読み込めませんでした。列名が本アプリの出力形式と一致するか確認してください。")}e.target.value=""};
+function loadXlsx(){return new Promise(resolve=>{let s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";s.onload=()=>resolve(true);s.onerror=()=>resolve(false);document.head.appendChild(s)})}
+$("clearAll").onclick=()=>{if(confirm("全取引を削除します。事前にバックアップを保存しましたか？")&&confirm("本当に全取引を削除しますか？")){data.transactions=[];save()}};
+$("date").value=today;renderAll();
+document.getElementById("installPwa")?.addEventListener("click", async () => { if (!deferredInstallPrompt) { alert("iPhoneの場合はSafariの共有ボタンから「ホーム画面に追加」を選択してください。"); return; } deferredInstallPrompt.prompt(); await deferredInstallPrompt.userChoice; deferredInstallPrompt = null; document.getElementById("installPwa").style.display = "none";});
+
+// PWA: service worker registration and install prompt
+let deferredInstallPrompt = null;
+window.addEventListener("beforeinstallprompt", (event) => {
+  event.preventDefault();
+  deferredInstallPrompt = event;
+  const btn = document.getElementById("installPwa");
+  if (btn) btn.style.display = "inline-block";
+});
+window.addEventListener("appinstalled", () => {
+  const btn = document.getElementById("installPwa");
+  if (btn) btn.style.display = "none";
+  deferredInstallPrompt = null;
+});
+window.addEventListener("load", () => {
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("./sw.js").then(reg => {
+      reg.addEventListener("updatefound", () => {
+        const worker = reg.installing;
+        if (worker) worker.addEventListener("statechange", () => {
+          if (worker.state === "installed" && navigator.serviceWorker.controller) {
+            const notice = document.getElementById("pwaUpdateNotice");
+            if (notice) notice.style.display = "block";
+          }
+        });
+      });
+    }).catch(err => console.warn("Service worker registration failed:", err));
+  }
+});
+</script>
+</body></html>
