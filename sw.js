@@ -1,12 +1,11 @@
-const CACHE_NAME = "team-account-pwa-v1.2.0";
+const CACHE_NAME = "team-account-pwa-v1.2.1";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
-  "./icons/icon-512-maskable.png",
-  "./lib/exceljs.min.js"
+  "./icons/icon-512-maskable.png"
 ];
 
 self.addEventListener("install", event => {
