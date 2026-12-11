@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#173f35"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="チーム会計"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="少年野球チーム向けの収入・支出・部費・大会・資金造成を管理する会計アプリ"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/icon-192.png"><title>チーム会計ノート</title>
+<meta name="theme-color" content="#173f35"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="チーム会計"><meta name="mobile-web-app-capable" content="yes"><meta name="description" content="少年野球チーム向けの収入・支出・部費・大会・資金造成を管理する会計アプリ"><link rel="manifest" href="./manifest.webmanifest"><link rel="apple-touch-icon" href="./icons/apple-touch-icon.png"><title>チーム会計ノート</title>
 <style>
 :root{--green:#17483b;--green2:#246b53;--mint:#eaf3ee;--ink:#1e2b26;--muted:#718078;--line:#dce6df;--bg:#f4f7f5;--red:#b74747;--gold:#b7832e}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif}
@@ -26,6 +26,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
 <body>
 <header><div class="brand">TEAM FINANCE MANAGEMENT</div><h1>チーム会計ノート</h1><p>収入・支出・部費・大会・資金造成を、ひとつの帳簿で。</p><button id="installPwa" class="btn" style="display:none;margin-top:12px;background:#fff;color:#17483b;border:0">ホーム画面に追加</button></header>
 <main>
+<div id="notices"></div>
 <div id="pwaUpdateNotice" class="box" style="display:none;border-color:#b7832e"><b>新しいバージョンがあります。</b> <button class="btn" onclick="location.reload()">更新する</button></div>
 <div class="cards">
  <div class="card"><small>現在残高</small><strong id="balance">¥0</strong></div>
@@ -60,11 +61,12 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
    <label>科目<select id="category" required></select></label>
    <label>金額（円）<input id="amount" type="number" min="1" step="1" required placeholder="例：10000"></label>
    <label>支払・入金方法<select id="method"><option>現金</option><option>銀行振込</option><option>口座引落</option><option>クレジットカード</option><option>電子決済</option><option>その他</option></select></label>
-   <label>管理先<select id="account"><option>現金</option><option>チーム口座</option><option>その他</option></select></label>
+   <label>管理先（方法に合わせて自動）<select id="account"><option>現金</option><option>チーム口座</option><option>その他</option></select></label>
    <label>摘要<input id="description" required placeholder="例：春季大会参加費"></label>
    <label>相手先・担当者<input id="party" placeholder="例：大会主催者、保護者名"></label>
    <label>大会・イベント名<input id="event" list="eventList" placeholder="例：春季大会（大会別の収支集計に使います）"></label>
    <label>領収書・証憑番号<input id="receipt" placeholder="例：R8-001"></label>
+   <label class="wide" style="display:flex;flex-direction:row;align-items:center;gap:8px"><input type="checkbox" id="dateEst" style="width:auto;margin:0"><span>日付は推定（帳簿の日付が空欄・不明で、前後の日付で仮置きした）</span></label>
    <label class="wide">メモ・保管場所<textarea id="memo" placeholder="用途、参加人数、領収書の保管場所など"></textarea></label>
   </div>
   <datalist id="eventList"></datalist>
@@ -84,6 +86,11 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
   <label class="wide" style="grid-column:span 3">キーワード（摘要・相手先・メモ）<input id="filterText" type="search" placeholder="検索"></label>
  </div>
  <div class="actions" style="margin:0 0 12px"><button class="btn" id="imgLedger">📷 出納帳を画像で保存</button><button class="btn" id="ledgerXlsx">📥 Excelで出力</button><button class="btn" id="ledgerImport">📤 Excelから取込</button></div>
+ <details class="box" id="reconBox"><summary style="cursor:pointer;font-weight:700">📒 紙の帳簿との突合（月末残高の照合）</summary>
+  <p class="muted" style="margin-top:8px">紙の帳簿の「月末残高」を入力すると、アプリとの差額と、差の原因になりそうな取引（候補）を表示します。紙とアプリで書いたページ（日付）が月をまたいでずれている場合や、「日付は推定」の行も候補に出します。</p>
+  <div class="filters" style="grid-template-columns:200px"><label>年度<select id="reconYear"></select></label></div>
+  <div class="tablewrap"><table style="min-width:680px"><thead><tr><th>月</th><th class="num">紙の月末残高</th><th class="num">アプリの月末残高</th><th class="num">差（アプリ−紙）</th><th>差の候補</th></tr></thead><tbody id="reconBody"></tbody></table></div>
+  <p id="reconSum" class="muted" style="margin-top:8px"></p></details>
  <div class="tablewrap"><table><thead><tr><th>日付</th><th>摘要・相手先</th><th>科目</th><th>方法</th><th class="num">収入</th><th class="num">支出</th><th class="num">残高</th><th>操作</th></tr></thead><tbody id="ledgerBody"></tbody></table></div>
  <p class="muted">残高は期首残高を含め、日付順に計算します。同日内は登録順です。</p>
 </section>
@@ -111,7 +118,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
  </div>
  <div id="duesMembers" class="subpanel">
   <div class="sectionhead"><h2 style="font-size:15px">部員名簿 <span class="muted" id="memberCount"></span></h2><button class="btn primary" id="addMember">＋ 部員を追加</button></div>
-  <div class="tablewrap"><table style="min-width:600px"><thead><tr><th>氏名</th><th>略称</th><th>学年</th><th class="num">月額</th><th>入部月</th><th>退部月</th><th>操作</th></tr></thead><tbody id="memberBody"></tbody></table></div>
+  <div class="tablewrap"><table style="min-width:600px"><thead><tr><th>氏名</th><th>略称</th><th>学年</th><th class="num">月額</th><th>入部月</th><th>卒団・退部予定月</th><th>操作</th></tr></thead><tbody id="memberBody"></tbody></table></div>
   <div class="box" style="margin-top:13px"><h3>まとめて登録</h3><label>氏名を1行に1人ずつ入力<textarea id="bulkNames" placeholder="山田 太郎&#10;鈴木 次郎"></textarea></label><div class="actions"><button class="btn" id="bulkAdd">一括で追加</button></div><p class="muted">学年・略称・個別月額は追加後に各部員の「編集」から設定できます。</p></div>
  </div>
 </section>
@@ -161,8 +168,9 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
  <div class="box"><h3>Excelで入力・追記する</h3>
   <div class="note">① 「Excel出力」でファイルを作る → ② Excelで「取引入力」シートの下の行に追記する（区分・科目などはプルダウンで選べます）→ ③ 「Excel取込」で戻すと、新しい行だけが追加されます。</div>
   <div class="actions"><button class="btn primary" id="xlsxExport">📥 Excel出力（現在のデータ入り）</button><label class="btn" style="display:inline-block">📤 Excel取込<input id="xlsxImport" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" style="display:none"></label><button class="btn" id="xlsxTemplate">空の入力テンプレート</button></div>
-  <p class="muted">・取り込み前に、追加・更新・エラー行を確認できます。すでにある取引は二重登録されません。<br>・Excel上で既存の行を書き換えて取り込むと、その取引が更新されます（削除はアプリで行います）。<br>・Excelの出力・取込は、アプリ内にライブラリを同梱しているためオフラインでも使えます。<br>・取り込めるのは .xlsx 形式です。</p><p id="xlsxStatus" class="muted"></p></div>
- <div class="box"><h3>バックアップ</h3><p class="muted">全データ（取引・部員・科目・予算・設定）をまとめて保存・復元します。Excelでは設定や予算は戻りませんので、機種変更の前にはこちらを使ってください。</p><div class="actions"><button class="btn primary" id="jsonExport">全データをバックアップ</button><label class="btn" style="display:inline-block">バックアップ復元<input id="jsonImport" type="file" accept=".json,application/json" style="display:none"></label><button class="btn" id="csvExport">CSV出力</button></div></div>
+  <p class="muted">・取り込み前に、追加・更新・エラー行を確認できます。IDが空欄で既存と同じ内容の行は「重複の可能性」として一覧に出るので、追加するかを選べます。<br>・Excel上で既存の行を書き換えて取り込むと、その取引が更新されます（削除はアプリで行います）。<br>・Excelの出力・取込は、アプリ内にライブラリを同梱しているためオフラインでも使えます。<br>・取り込めるのは .xlsx 形式です。</p><p id="xlsxStatus" class="muted"></p></div>
+ <div class="box"><h3>管理先（現金／チーム口座）のルール</h3><p class="muted">・現金で払った／受け取った取引 → 管理先は「現金」<br>・銀行振込・口座引落・クレジットカード・電子決済 → 「チーム口座」<br>・入出金方法が「その他」のときだけ、管理先を手で選びます。<br>登録画面では、方法を選ぶと管理先が自動で入ります。</p><div class="actions"><button class="btn" type="button" onclick="tidyAccounts()">既存の取引の管理先を整理する</button><button class="btn" type="button" id="undoTidyBtn" onclick="undoTidy()" style="display:none">整理を元に戻す</button></div></div>
+ <div class="box"><h3>バックアップ</h3><p id="bkLine" class="note" style="margin:0 0 8px"></p><p class="muted">全データ（取引・部員・科目・予算・設定）をまとめて保存・復元します。Excelでは設定や予算は戻りませんので、機種変更の前にはこちらを使ってください。</p><div class="actions"><button class="btn primary" id="jsonExport">全データをバックアップ</button><label class="btn" style="display:inline-block">バックアップ復元<input id="jsonImport" type="file" accept=".json,application/json" style="display:none"></label><button class="btn" id="csvExport">CSV出力</button></div></div>
  <div class="box"><h3>データの取り扱い</h3><p class="muted">登録内容はこの端末・このブラウザ内に保存されます。別の端末とは自動同期されません。機種変更・ブラウザのデータ削除前に、必ずバックアップを保存してください。複数会計担当者で共有する場合は、定期的にバックアップファイルを共有してください。部員の氏名を含むため、バックアップファイルの取り扱いにご注意ください。</p><button class="btn danger" id="clearAll">全取引を削除</button></div>
 </section>
 </main>
@@ -175,7 +183,7 @@ dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);max-height:92
   <label>学年<select id="mGrade"><option value="">未設定</option><option>年少</option><option>年中</option><option>年長</option><option>1年</option><option>2年</option><option>3年</option><option>4年</option><option>5年</option><option>6年</option><option>その他</option></select></label>
   <label>個別の月額（空欄＝標準額）<input id="mFee" type="number" min="0" step="100" placeholder="0で免除"></label>
   <label>入部月（空欄＝年度初めから）<input id="mJoined" type="month"></label>
-  <label>退部月（空欄＝在籍中）<input id="mLeft" type="month"></label>
+  <label>卒団・退部予定月（空欄＝在籍中）<input id="mLeft" type="month"></label>
   <label class="wide">メモ<input id="mMemo" placeholder="例：兄弟割引、保護者連絡先の管理先など"></label>
  </div>
  <div class="actions"><button class="btn primary" id="mSave">保存</button><button class="btn danger" id="mDelete">削除</button><button class="btn" onclick="$('dlgMember').close()">閉じる</button></div>
@@ -217,8 +225,9 @@ function migrate(d){
  d=d&&typeof d==="object"?d:{};
  d.transactions=Array.isArray(d.transactions)?d.transactions:[];
  d.categories=Array.isArray(d.categories)?d.categories:DEFAULT_CATS.map(c=>({...c}));
- d.settings=Object.assign({opening:0,openingDate:today,startMonth:4,teamName:"",treasurer:"",reserveRate:10,headcount:0,annualize:true,maskNames:false,fees:{},exemptMonths:[]},d.settings||{});
+ d.settings=Object.assign({opening:0,openingDate:today,startMonth:4,teamName:"",treasurer:"",reserveRate:10,headcount:0,annualize:true,maskNames:false,fees:{},exemptMonths:[],lastBackup:"",paperBal:{},dateEstDone:false},d.settings||{});
  d.members=Array.isArray(d.members)?d.members:[];
+ if(!d.settings.dateEstDone){d.transactions.forEach(t=>{if(t.dateEst===undefined&&/日付空欄|日付不明/.test((t.memo||"")+(t.description||"")))t.dateEst=true});d.settings.dateEstDone=true}
  d.budgets=d.budgets&&typeof d.budgets==="object"?d.budgets:{};
  // 旧科目名の移行（過去の取引履歴も保持）
  d.categories=d.categories.map(c=>c.name==="運営資金造成費"?{...c,name:"活動資金造成費"}:c);
@@ -257,7 +266,7 @@ const mLabel=ym=>(+ym.slice(5))+"月";
 function monthsText(list){return list.map(mLabel).join("・")}
 function ensureCat(name,kind){if(!data.categories.some(c=>c.name===name))data.categories.push({name,kind})}
 function addDuesTx(m,ym,amount,date,method){ensureCat(DUES_CAT,"income");const y=fiscalYear(ym+"-01");
- data.transactions.push({id:uid(),date,kind:"income",category:DUES_CAT,amount:Number(amount),method,account:method==="現金"?"現金":"チーム口座",description:`部費 ${+ym.slice(0,4)}年${+ym.slice(5)}月分 ${m.name}`,party:m.name,receipt:"",memo:"",event:"",memberId:m.id,dueMonth:ym,created:Date.now()+Math.random()})}
+ data.transactions.push({id:uid(),date,kind:"income",category:DUES_CAT,amount:Number(amount),method,account:defAccount(method)||"チーム口座",description:`部費 ${+ym.slice(0,4)}年${+ym.slice(5)}月分 ${m.name}`,party:m.name,receipt:"",memo:"",event:"",memberId:m.id,dueMonth:ym,created:Date.now()+Math.random()})}
 
 /* ---------- 分析ロジック ---------- */
 function elapsedMonths(y){const c=curFY();if(y<c)return 12;if(y>c)return 0;return fyMonths(y).indexOf(today.slice(0,7))+1}
@@ -340,8 +349,8 @@ window.deleteGroup=ids=>{const a=ids.split(",");if(confirm("部費の入金記�
 function renderLedger(){const{ts,bal}=ledgerRows();dgSeq=0;
  const btn=id=>`<button class="btn" onclick="editTx('${id}')">編集</button> <button class="btn danger" onclick="deleteTx('${id}')">削除</button>`;
  $("ledgerBody").innerHTML=ts.length?dueGroups(ts,bal).map(r=>{const t=r.t,multi=r.g.length>1,n=++dgSeq;
-  const head=`<tr><td>${esc(t.date)}</td><td><b>${esc(r.description)}</b><div class="muted">${esc(r.party)} ${t.event?`<span class="tag ev">${esc(t.event)}</span>`:""}${multi?`<span class="tag">${r.g.length}か月分まとめて</span>`:""}</div></td><td><span class="tag ${t.kind==="expense"?"out":""}">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="num green">${t.kind==="income"?yen(r.amount):""}</td><td class="num red">${t.kind==="expense"?yen(r.amount):""}</td><td class="num">${yen(r.bal)}</td><td>${multi?`<button class="btn" onclick="toggleDG(${n})">内訳</button> <button class="btn danger" onclick="deleteGroup('${r.g.map(x=>x.id).join(",")}')">削除</button>`:btn(t.id)}</td></tr>`;
-  const det=multi?r.g.map(x=>`<tr class="dg${n}" hidden style="background:#f6f9f7"><td></td><td class="muted">└ ${esc(x.description)}</td><td></td><td></td><td class="num green">${yen(x.amount)}</td><td></td><td class="num muted">${yen(bal[x.id])}</td><td>${btn(x.id)}</td></tr>`).join(""):"";
+  const head=`<tr><td>${esc(t.date)}</td><td><b>${esc(r.description)}</b>${r.g.some(x=>x.dateEst)?EST_TAG:""}<div class="muted">${esc(r.party)} ${t.event?`<span class="tag ev">${esc(t.event)}</span>`:""}${multi?`<span class="tag">${r.g.length}か月分まとめて</span>`:""}</div></td><td><span class="tag ${t.kind==="expense"?"out":""}">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="num green">${t.kind==="income"?yen(r.amount):""}</td><td class="num red">${t.kind==="expense"?yen(r.amount):""}</td><td class="num">${yen(r.bal)}</td><td>${multi?`<button class="btn" onclick="toggleDG(${n})">内訳</button> <button class="btn danger" onclick="deleteGroup('${r.g.map(x=>x.id).join(",")}')">削除</button>`:btn(t.id)}</td></tr>`;
+  const det=multi?r.g.map(x=>`<tr class="dg${n}" hidden style="background:#f6f9f7"><td></td><td class="muted">└ ${esc(x.description)}${x.dateEst?EST_TAG:""}</td><td></td><td></td><td class="num green">${yen(x.amount)}</td><td></td><td class="num muted">${yen(bal[x.id])}</td><td>${btn(x.id)}</td></tr>`).join(""):"";
   return head+det}).join(""):'<tr><td colspan="8" class="empty">該当する取引はありません。</td></tr>'}
 
 /* ---------- 描画：部費 ---------- */
@@ -368,7 +377,7 @@ window.openMember=id=>{const m=id?data.members.find(x=>x.id===id):null;$("mTitle
 $("addMember").onclick=()=>openMember();
 $("mSave").onclick=()=>{const name=$("mName").value.trim();if(!name)return alert("氏名を入力してください。");const id=$("mId").value||uid();const m={id,name,alias:$("mAlias").value.trim(),grade:$("mGrade").value,fee:$("mFee").value===""?"":Number($("mFee").value),joined:$("mJoined").value,left:$("mLeft").value,memo:$("mMemo").value.trim()};
  const i=data.members.findIndex(x=>x.id===id);if(i>=0){data.members[i]=m;data.transactions.forEach(t=>{if(t.memberId===id)t.party=name})}else data.members.push(m);$("dlgMember").close();save()};
-$("mDelete").onclick=()=>{const id=$("mId").value;if(data.transactions.some(t=>t.memberId===id))return alert("入金履歴があるため削除できません。退部月を設定してください。");if(confirm("この部員を削除しますか？")){data.members=data.members.filter(m=>m.id!==id);$("dlgMember").close();save()}};
+$("mDelete").onclick=()=>{const id=$("mId").value;if(data.transactions.some(t=>t.memberId===id))return alert("入金履歴があるため削除できません。卒団・退部予定月を設定してください。");if(confirm("この部員を削除しますか？")){data.members=data.members.filter(m=>m.id!==id);$("dlgMember").close();save()}};
 $("bulkAdd").onclick=()=>{const names=$("bulkNames").value.split("\n").map(s=>s.trim()).filter(Boolean);let n=0;names.forEach(nm=>{if(!data.members.some(m=>m.name===nm)){data.members.push({id:uid(),name:nm,alias:"",grade:"",fee:"",joined:"",left:"",memo:""});n++}});$("bulkNames").value="";save();alert(n+"人を追加しました。")};
 
 let payCtx=null;
@@ -431,18 +440,20 @@ $("copyAnalysis").onclick=()=>copyText(`【${anaY()}年度 会計の分析】\n`
 
 function renderSettings(){$("opening").value=S().opening;$("openingDate").value=S().openingDate;$("startMonth").value=S().startMonth;$("teamName").value=S().teamName||"";$("treasurer").value=S().treasurer||"";
  $("categoryList").innerHTML=data.categories.map((c,i)=>`<span class="tag" style="margin:3px;padding:5px 9px">${esc(c.name)}（${c.kind==="both"?"共通":c.kind==="income"?"収入":"支出"}）${c.kind!=="income"?`<select class="lvsel" onchange="setLevel(${i},this.value)">${Object.entries(LV).map(([k,v])=>`<option value="${k}" ${c.level===k?"selected":""}>${v}</option>`).join("")}</select>`:""} <a href="#" onclick="removeCat(${i});return false" style="color:#a33;text-decoration:none">×</a></span>`).join("")}
-function renderAll(){fillCats();yearOptions();renderTop();renderDashboard();renderLedger();renderDues();renderSummary();renderAnalysis();renderSettings()}
+function renderAll(){fillCats();yearOptions();renderTop();renderDashboard();renderLedger();renderDues();renderSummary();renderAnalysis();renderSettings();renderExtra()}
 
 /* ---------- 取引入力 ---------- */
 $("kind").addEventListener("change",fillCats);
+$("method").addEventListener("change",()=>{const d=defAccount($("method").value);if(d)$("account").value=d});
 $("entryForm").addEventListener("submit",e=>{e.preventDefault();const id=$("editId").value||uid(),old=data.transactions.find(t=>t.id===id);
- const t=Object.assign({},old||{},{id,date:$("date").value,kind:$("kind").value,category:$("category").value,amount:Number($("amount").value),method:$("method").value,account:$("account").value,description:$("description").value.trim(),party:$("party").value.trim(),event:$("event").value.trim(),receipt:$("receipt").value.trim(),memo:$("memo").value.trim(),created:old?.created||Date.now()});
+ const t=Object.assign({},old||{},{id,date:$("date").value,kind:$("kind").value,category:$("category").value,amount:Number($("amount").value),method:$("method").value,account:$("account").value,description:$("description").value.trim(),party:$("party").value.trim(),event:$("event").value.trim(),receipt:$("receipt").value.trim(),memo:$("memo").value.trim(),dateEst:$("dateEst").checked||undefined,created:old?.created||Date.now()});
  if(!t.date||!t.description||!t.amount||t.amount<=0)return alert("日付・摘要・1円以上の金額を入力してください。");
+ {const W=entryWarnings(t,old);if(W.length&&!confirm(W.join("\n\n")+"\n\nこのまま保存しますか？"))return}
  if(old)data.transactions=data.transactions.map(x=>x.id===id?t:x);else data.transactions.push(t);
  resetEntry();save();alert("保存しました。")});
 function resetEntry(){$("entryForm").reset();$("date").value=today;$("editId").value="";$("entryTitle").textContent="取引を登録";fillCats()}
 $("resetForm").onclick=resetEntry;$("newEntry").onclick=()=>{resetEntry();switchTab("entry")};
-window.editTx=id=>{const t=data.transactions.find(x=>x.id===id);if(!t)return;switchTab("entry");$("editId").value=id;$("date").value=t.date;$("kind").value=t.kind;fillCats();$("category").value=t.category;$("amount").value=t.amount;$("method").value=t.method;$("account").value=t.account;$("description").value=t.description;$("party").value=t.party||"";$("event").value=t.event||"";$("receipt").value=t.receipt||"";$("memo").value=t.memo||"";$("entryTitle").textContent="取引を編集"};
+window.editTx=id=>{const t=data.transactions.find(x=>x.id===id);if(!t)return;switchTab("entry");$("editId").value=id;$("date").value=t.date;$("kind").value=t.kind;fillCats();$("category").value=t.category;$("amount").value=t.amount;$("method").value=t.method;$("account").value=t.account;$("description").value=t.description;$("party").value=t.party||"";$("event").value=t.event||"";$("receipt").value=t.receipt||"";$("memo").value=t.memo||"";$("dateEst").checked=!!t.dateEst;$("entryTitle").textContent="取引を編集"};
 window.deleteTx=id=>{const t=data.transactions.find(x=>x.id===id);if(confirm((t&&t.memberId?"部費の入金記録です。削除すると納入状況も未納に戻ります。\n":"")+"この取引を削除します。よろしいですか？")){data.transactions=data.transactions.filter(t=>t.id!==id);save()}};
 window.removeCat=i=>{const name=data.categories[i].name;if(name===DUES_CAT)return alert("「"+DUES_CAT+"」は部費管理で使用する科目のため削除できません。");if(data.transactions.some(t=>t.category===name))return alert("この科目は取引で使用中のため削除できません。");if(confirm(name+"を削除しますか？")){data.categories.splice(i,1);save()}};
 window.setLevel=(i,v)=>{data.categories[i].level=v;save()};
@@ -501,7 +512,7 @@ function reportLedger(){const{ts,bal}=ledgerRows(),parts=[];if($("filterYear").v
  const t=totals(ts);
  showImages("金銭出納帳",parts.length?parts.join(" ／ "):"全期間",[
   {t:"cards",items:[{label:"収入合計",value:yen(t.income),c:"#246b53"},{label:"支出合計",value:yen(t.expense),c:"#b74747"},{label:"差引",value:yen(t.income-t.expense)},{label:"件数",value:ts.length+"件"}]},{t:"gap",h:6},
-  {t:"table",fs:19,cols:[{h:"日付",w:118},{h:"摘要",w:330},{h:"科目",w:170},{h:"収入",w:120,a:"r"},{h:"支出",w:120,a:"r"},{h:"残高",w:126,a:"r"}],rows:dueGroups(ts,bal).map(r=>{const x=r.t;return[x.date,r.description+(r.party&&!r.description.includes(r.party)?"（"+r.party+"）":""),x.category,{t:x.kind==="income"?yen(r.amount):"",c:"#246b53"},{t:x.kind==="expense"?yen(r.amount):"",c:"#b74747"},yen(r.bal)]})}],"出納帳_"+today)}
+  {t:"table",fs:19,cols:[{h:"日付",w:118},{h:"摘要",w:330},{h:"科目",w:170},{h:"収入",w:120,a:"r"},{h:"支出",w:120,a:"r"},{h:"残高",w:126,a:"r"}],rows:dueGroups(ts,bal).map(r=>{const x=r.t;return[x.date,r.description+(r.party&&!r.description.includes(r.party)?"（"+r.party+"）":"")+(r.g.some(x=>x.dateEst)?"〔日付推定〕":""),x.category,{t:x.kind==="income"?yen(r.amount):"",c:"#246b53"},{t:x.kind==="expense"?yen(r.amount):"",c:"#b74747"},yen(r.bal)]})}],"出納帳_"+today)}
 function signBlock(){return{t:"custom",h:130,draw:(c,y)=>{const bw=(CW-20)/2;["会計担当者","監査（確認者）"].forEach((lb,i)=>{const x=RM+i*(bw+20);c.strokeStyle="#9fb3a8";c.lineWidth=1.5;c.strokeRect(x,y+10,bw,100);c.fillStyle="#718078";c.font=`18px ${FONT}`;c.fillText(lb,x+12,y+34);if(i===0&&S().treasurer){c.fillStyle="#1e2b26";c.font=`24px ${FONT}`;c.fillText(S().treasurer,x+12,y+84)}c.fillStyle="#9fb3a8";c.font=`18px ${FONT}`;c.textAlign="right";c.fillText("印",x+bw-14,y+98);c.textAlign="left"})}}}
 function reportSummary(){const y=Number($("summaryYear").value||curFY()),D=summaryData(y),ts=D.ts,ms=fyMonths(y);let run=D.opening;
  const mrows=ms.map(ym=>{const v=totals(ts.filter(t=>t.date.startsWith(ym)));run+=v.income-v.expense;return[mLabel(ym),{t:yen(v.income),c:"#246b53"},{t:yen(v.expense),c:"#b74747"},yen(v.income-v.expense),yen(run)]});
@@ -546,11 +557,11 @@ $("imgLedger").onclick=reportLedger;$("imgSummary").onclick=reportSummary;$("img
 /* ---------- エクスポート／インポート ---------- */
 function download(blob,name){const a=document.createElement("a"),u=URL.createObjectURL(blob);a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 function csvCell(v){return '"'+String(v??"").replace(/"/g,'""')+'"'}
-const TX_HEAD=["日付","区分","科目","摘要","金額","入出金方法","管理先","相手先","証憑番号","メモ","大会・イベント","部員ID","対象月"];
-const txRow=t=>[t.date,t.kind==="income"?"収入":"支出",t.category,t.description,t.amount,t.method,t.account,t.party,t.receipt,t.memo,t.event||"",t.memberId||"",t.dueMonth||""];
+const TX_HEAD=["日付","区分","科目","摘要","金額","入出金方法","管理先","相手先","証憑番号","メモ","大会・イベント","部員ID","対象月","日付は推定"];
+const txRow=t=>[t.date,t.kind==="income"?"収入":"支出",t.category,t.description,t.amount,t.method,t.account,t.party,t.receipt,t.memo,t.event||"",t.memberId||"",t.dueMonth||"",t.dateEst?"推定":""];
 $("csvExport").onclick=()=>{const rows=[TX_HEAD,...sorted().map(txRow)];deliver(new Blob(["\ufeff"+rows.map(r=>r.map(csvCell).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}),"チーム会計_"+today+".csv","Excelなどで開けるCSVです。")};
-$("jsonExport").onclick=()=>deliver(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"チーム会計バックアップ_"+today+".json","全データのバックアップです。大切に保管してください（部員の氏名を含みます）。");
-$("jsonImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.transactions)||!Array.isArray(x.categories)||!x.settings)throw Error();if(confirm("現在のデータをバックアップ内容で置き換えます。よろしいですか？")){data=migrate(x);save();alert("復元しました。")}}catch(err){alert("バックアップファイルを読み込めませんでした。")}e.target.value=""};
+$("jsonExport").onclick=()=>deliver(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"チーム会計バックアップ_"+today+".json","全データのバックアップです。大切に保管してください（部員の氏名を含みます）。","backup");
+$("jsonImport").onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const x=JSON.parse(await f.text());if(!Array.isArray(x.transactions)||!Array.isArray(x.categories)||!x.settings)throw Error();if(confirm("現在のデータをバックアップ内容で置き換えます。よろしいですか？")){data=migrate(x);S().lastBackup=today;save();alert("復元しました。")}}catch(err){alert("バックアップファイルを読み込めませんでした。")}e.target.value=""};
 /* ---------- Excel 出力・入力（ExcelJS・アプリ内同梱でオフライン可） ---------- */
 const XLSX_MIME="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 let _xlP=null;
@@ -563,8 +574,8 @@ function loadExcelJS(){if(window.ExcelJS)return Promise.resolve(true);if(_xlP)re
   try{await loadScriptUrl("https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js");if(window.ExcelJS)return true}catch(e){console.warn(e)}
   return false})();
  const p=_xlP;p.then(ok=>{if(!ok)_xlP=null});return p}
-const TX_COLS=[{k:"id",h:"取引ID",w:14},{k:"date",h:"日付",w:13},{k:"kind",h:"区分",w:8},{k:"category",h:"科目",w:22},{k:"amount",h:"金額",w:12},{k:"description",h:"摘要",w:30},{k:"method",h:"入出金方法",w:13},{k:"account",h:"管理先",w:12},{k:"party",h:"相手先",w:16},{k:"event",h:"大会・イベント",w:18},{k:"receipt",h:"証憑番号",w:12},{k:"memo",h:"メモ",w:24},{k:"memberId",h:"部員ID",w:12},{k:"dueMonth",h:"対象月",w:10}];
-const MEM_COLS=[{k:"id",h:"部員ID",w:14},{k:"name",h:"氏名",w:16},{k:"alias",h:"略称",w:12},{k:"grade",h:"学年",w:8},{k:"joined",h:"入部月",w:10},{k:"left",h:"退部月",w:10},{k:"fee",h:"個別月額",w:10},{k:"memo",h:"メモ",w:24}];
+const TX_COLS=[{k:"id",h:"取引ID",w:14},{k:"date",h:"日付",w:13},{k:"kind",h:"区分",w:8},{k:"category",h:"科目",w:22},{k:"amount",h:"金額",w:12},{k:"description",h:"摘要",w:30},{k:"method",h:"入出金方法",w:13},{k:"account",h:"管理先",w:12},{k:"party",h:"相手先",w:16},{k:"event",h:"大会・イベント",w:18},{k:"receipt",h:"証憑番号",w:12},{k:"memo",h:"メモ",w:24},{k:"memberId",h:"部員ID",w:12},{k:"dueMonth",h:"対象月",w:10},{k:"dateEst",h:"日付は推定",w:12}];
+const MEM_COLS=[{k:"id",h:"部員ID",w:14},{k:"name",h:"氏名",w:16},{k:"alias",h:"略称",w:12},{k:"grade",h:"学年",w:8},{k:"joined",h:"入部月",w:10},{k:"left",h:"卒団・退部予定月",w:16},{k:"fee",h:"個別月額",w:10},{k:"memo",h:"メモ",w:24}];
 const METHODS=["現金","銀行振込","口座引落","クレジットカード","電子決済","その他"],ACCOUNTS=["現金","チーム口座","その他"],GRADES=["年少","年中","年長","1年","2年","3年","4年","5年","6年","その他"];
 const toXDate=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(Date.UTC(y,m-1,d))};
 async function buildWorkbook(template){
@@ -595,7 +606,7 @@ async function buildWorkbook(template){
  tx.columns=TX_COLS.map(c=>({header:c.h,key:c.k,width:c.w}));
  style(tx,TX_COLS.length,i=>[1,13,14].includes(i)?"FF8A968F":GREEN);
  const rows=template?[]:sorted(),last=rows.length+500+1;
- rows.forEach(t=>tx.addRow({id:t.id,date:toXDate(t.date),kind:t.kind==="income"?"収入":"支出",category:t.category,amount:Number(t.amount),description:t.description,method:t.method,account:t.account,party:t.party||"",event:t.event||"",receipt:t.receipt||"",memo:t.memo||"",memberId:t.memberId||"",dueMonth:t.dueMonth||""}));
+ rows.forEach(t=>tx.addRow({id:t.id,date:toXDate(t.date),kind:t.kind==="income"?"収入":"支出",category:t.category,amount:Number(t.amount),description:t.description,method:t.method,account:t.account,party:t.party||"",event:t.event||"",receipt:t.receipt||"",memo:t.memo||"",memberId:t.memberId||"",dueMonth:t.dueMonth||"",dateEst:t.dateEst?"○":""}));
  const nCat=Math.max(1,data.categories.length),catRef=`'リスト'!$A$2:$A$${nCat+1}`;
  for(let r=2;r<=last;r++){
   const set=(col,fn)=>{const c=tx.getCell(r,col);fn(c)};
@@ -637,13 +648,15 @@ async function exportXlsx(template){const st=$("xlsxStatus");let stage="ライ�
  catch(e){console.error(e);st.textContent="Excelの作成に失敗しました。";alert("Excelの作成に失敗しました（"+stage+"）。\n"+(e&&e.message?e.message:"")+"\nCSV出力をご利用いただくか、ページを再読み込みしてお試しください。")}}
 /* ファイルの受け渡し：iPhoneのホーム画面アプリでも保存できるよう、タップ操作でダウンロード／共有を行う */
 let _deliv=null;
-function deliver(blob,name,note){if(_deliv)URL.revokeObjectURL(_deliv.url);_deliv={blob,name,url:URL.createObjectURL(blob)};
+function deliver(blob,name,note,kind){if(_deliv)URL.revokeObjectURL(_deliv.url);_deliv={blob,name,kind,url:URL.createObjectURL(blob)};
  $("fileName").textContent=name;$("fileNote").textContent=note||"";$("fileSize").textContent="（"+Math.max(1,Math.round(blob.size/1024))+" KB）";
  const a=$("fileLink");a.href=_deliv.url;a.download=name;
  $("fileShare").style.display=(navigator.canShare&&navigator.share)?"":"none";
  if(!$("dlgFile").open)$("dlgFile").showModal()}
-$("fileShare").onclick=async()=>{if(!_deliv)return;try{const f=new File([_deliv.blob],_deliv.name,{type:_deliv.blob.type||"application/octet-stream"});if(navigator.canShare&&navigator.canShare({files:[f]}))await navigator.share({files:[f],title:_deliv.name});else alert("この端末では共有に対応していません。「ダウンロード」を押してください。")}catch(e){if(e&&e.name!=="AbortError")alert("共有できませんでした。「ダウンロード」をお試しください。")}};
+$("fileShare").onclick=async()=>{if(!_deliv)return;try{const f=new File([_deliv.blob],_deliv.name,{type:_deliv.blob.type||"application/octet-stream"});if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:_deliv.name});markBackup()}else alert("この端末では共有に対応していません。「ダウンロード」を押してください。")}catch(e){if(e&&e.name!=="AbortError")alert("共有できませんでした。「ダウンロード」をお試しください。")}};
 $("fileClose").onclick=()=>$("dlgFile").close();
+function markBackup(){if(_deliv&&_deliv.kind==="backup"){S().lastBackup=today;persist();renderExtra()}}
+$("fileLink").addEventListener("click",markBackup);
 $("xlsxExport").onclick=()=>exportXlsx(false);
 $("xlsxTemplate").onclick=()=>exportXlsx(true);
 $("ledgerXlsx").onclick=()=>exportXlsx(false);
@@ -660,20 +673,20 @@ function parseMonthX(v){if(v===""||v==null)return"";if(v instanceof Date)return 
 function parseAmountX(v){if(typeof v==="number")return Number.isFinite(v)?Math.round(v):NaN;const s=String(v??"").replace(/[,，円¥￥\s]/g,"");if(s==="")return NaN;return /^-?\d+(\.\d+)?$/.test(s)?Math.round(Number(s)):NaN}
 function parseKindX(v){const s=xs(v);if(!s)return null;if(s.includes("収")||/^income$/i.test(s))return"income";if(s.includes("支")||/^expense$/i.test(s))return"expense";return null}
 function headerMap(ws){const map={};if(!ws)return map;ws.getRow(1).eachCell({includeEmpty:false},(c,i)=>{const h=xs(xv(c));if(h&&!(h in map))map[h]=i});return map}
-const TXF=["date","kind","category","amount","description","method","account","party","event","receipt","memo","memberId","dueMonth"];
+const TXF=["date","kind","category","amount","description","method","account","party","event","receipt","memo","memberId","dueMonth","dateEst"];
 function buildPlan(wb){
  const ws=wb.getWorksheet("取引入力")||wb.getWorksheet("取引一覧")||wb.worksheets.find(w=>{const h=headerMap(w);return h["日付"]&&h["金額"]});
  if(!ws)throw new Error("「取引入力」シートが見つかりません。このアプリで出力したExcelファイルを使ってください。");
  const H=headerMap(ws);const miss=["日付","区分","金額"].filter(k=>!(k in H));if(miss.length)throw new Error("見出し行に次の列がありません："+miss.join("、"));
  const g=(r,name)=>H[name]?xv(ws.getCell(r,H[name])):"";
- const plan={adds:[],updates:[],same:0,dups:0,errors:[],warns:[],newCats:[],memAdds:[],memUpdates:[],memSame:0};
- const byId=new Map(data.transactions.map(t=>[t.id,t])),sig=t=>[t.date,t.kind,t.category,t.amount,t.description,t.party||""].join("|"),sigs=new Set(data.transactions.map(sig)),seen=new Set();
+ const plan={adds:[],updates:[],cands:[],same:0,dups:0,errors:[],warns:[],newCats:[],memAdds:[],memUpdates:[],memSame:0};
+ const byId=new Map(data.transactions.map(t=>[t.id,t])),sig=t=>[t.date,t.kind,t.category,t.amount,t.description,t.party||""].join("|"),sigsEx=new Set(data.transactions.map(sig)),sigsFile=new Set(),seen=new Set();
  // 部員名簿
  const wm=wb.getWorksheet("部員名簿"),MH=headerMap(wm),mg=(r,n)=>MH[n]?xv(wm.getCell(r,MH[n])):"";
  const memById=new Map(data.members.map(m=>[m.id,m])),memByName=new Map(data.members.map(m=>[m.name,m])),impMem=new Set();
  if(wm&&MH["氏名"]){for(let r=2;r<=wm.rowCount;r++){const name=xs(mg(r,"氏名"));if(!name)continue;const id=xs(mg(r,"部員ID")),feeRaw=mg(r,"個別月額"),fee=feeRaw===""?"":parseAmountX(feeRaw);
    if(fee!==""&&(isNaN(fee)||fee<0)){plan.errors.push({where:"部員名簿 "+r+"行目",msg:"個別月額が数字ではありません"});continue}
-   const m={id:id||uid(),name,alias:xs(mg(r,"略称")),grade:xs(mg(r,"学年")),joined:parseMonthX(mg(r,"入部月")),left:parseMonthX(mg(r,"退部月")),fee,memo:xs(mg(r,"メモ"))};
+   const m={id:id||uid(),name,alias:xs(mg(r,"略称")),grade:xs(mg(r,"学年")),joined:parseMonthX(mg(r,"入部月")),left:parseMonthX(MH["卒団・退部予定月"]?mg(r,"卒団・退部予定月"):mg(r,"退部月")),fee,memo:xs(mg(r,"メモ"))};
    const ex=id&&memById.get(id);
    if(ex){if(["name","alias","grade","joined","left","fee","memo"].some(k=>String(ex[k]??"")!==String(m[k]??"")))plan.memUpdates.push(m);else plan.memSame++;impMem.add(id)}
    else if(!id&&memByName.has(name)){plan.memSame++}
@@ -688,14 +701,17 @@ function buildPlan(wb){
   if(!kind){plan.errors.push({where,msg:"区分が「収入」「支出」ではありません"});continue}
   if(!(amount>0)){plan.errors.push({where,msg:"金額が1円以上の数字ではありません"});continue}
   const category=xs(raw.category)||(kind==="income"?"雑収入":"雑費");
-  const t={id:xs(g(r,"取引ID")),date,kind,category,amount,description:xs(raw.description)||category,method:xs(g(r,"入出金方法"))||"現金",account:xs(g(r,"管理先"))||"現金",party:xs(raw.party),event:xs(raw.event),receipt:xs(g(r,"証憑番号")),memo:xs(raw.memo),memberId:xs(g(r,"部員ID")),dueMonth:parseMonthX(g(r,"対象月"))};
+  const t={id:xs(g(r,"取引ID")),date,kind,category,amount,description:xs(raw.description)||category,method:xs(g(r,"入出金方法"))||"現金",account:xs(g(r,"管理先"))||"現金",party:xs(raw.party),event:xs(raw.event),receipt:xs(g(r,"証憑番号")),memo:xs(raw.memo),memberId:xs(g(r,"部員ID")),dueMonth:parseMonthX(g(r,"対象月")),dateEst:(/^(○|〇|◯|1|true|はい|推定|y)/i.test(xs(g(r,"日付は推定")))||/日付空欄|日付不明/.test(String(raw.memo||"")+String(raw.description||"")))||undefined};
   if(t.memberId&&!knownMem(t.memberId)){t.memberId="";t.dueMonth="";plan.warns.push(where+"：部員IDが部員名簿にないため、部費との紐づけは外して取り込みます")}
   if(!t.memberId)t.dueMonth="";
   if(t.id&&seen.has(t.id)){plan.dups++;continue}
   if(t.id)seen.add(t.id);
   const ex=t.id&&byId.get(t.id);
   if(ex){const ch=TXF.some(k=>String(ex[k]??"")!==String(t[k]??""));if(ch)plan.updates.push({t,old:ex});else plan.same++;continue}
-  if(!t.id){const s=sig(t);if(sigs.has(s)){plan.dups++;continue}sigs.add(s);t.id=uid()}
+  if(!t.id){const s=sig(t);t.id=uid();
+   if(sigsEx.has(s)){plan.cands.push({t,why:"すでにある取引と同じ内容です（再取込の可能性）",on:false});continue}
+   if(sigsFile.has(s)){plan.cands.push({t,why:"このファイル内に同じ内容の行があります（同じ買い物を2件、の可能性）",on:true});continue}
+   sigsFile.add(s)}
   plan.adds.push(t);
   if(!data.categories.some(c=>c.name===category)){const k=catKinds.get(category);catKinds.set(category,k&&k!==kind?"both":kind)}}
  catKinds.forEach((kind,name)=>plan.newCats.push({name,kind}));
@@ -703,22 +719,25 @@ function buildPlan(wb){
 let importPlan=null;
 function readFileBuf(f){return f.arrayBuffer?f.arrayBuffer():new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsArrayBuffer(f)})}
 function showPlan(plan,fileName){importPlan=plan;
- const n=plan.adds.length,u=plan.updates.length,ok=n+u+plan.memAdds.length+plan.memUpdates.length>0;
+ const n=plan.adds.length,u=plan.updates.length,ok=n+u+plan.cands.length+plan.memAdds.length+plan.memUpdates.length>0;
  const inc=plan.adds.filter(t=>t.kind==="income").reduce((a,t)=>a+t.amount,0),exp=plan.adds.filter(t=>t.kind==="expense").reduce((a,t)=>a+t.amount,0);
  let h=`<div class="muted">${esc(fileName)}</div>
  <div class="cards" style="grid-template-columns:repeat(3,1fr);margin:10px 0"><div class="card"><small>追加する取引</small><strong class="green">${n}件</strong></div><div class="card"><small>更新する取引</small><strong class="gold">${u}件</strong></div><div class="card"><small>エラー行</small><strong class="${plan.errors.length?"red":""}">${plan.errors.length}件</strong></div></div>`;
  if(n)h+=`<div class="note">追加分の合計：収入 ${yen(inc)}／支出 ${yen(exp)}</div>`;
- const small=[];if(plan.same)small.push(`変更なしでスキップ ${plan.same}件`);if(plan.dups)small.push(`重複のためスキップ ${plan.dups}件`);if(small.length)h+=`<div class="muted" style="margin:6px 0">${small.join("　／　")}</div>`;
+ const small=[];if(plan.same)small.push(`変更なしでスキップ ${plan.same}件`);if(plan.dups)small.push(`同じ取引IDが重複していたためスキップ ${plan.dups}件`);if(small.length)h+=`<div class="muted" style="margin:6px 0">${small.join("　／　")}</div>`;
  if(plan.newCats.length)h+=`<div class="note warn">新しい科目として追加：${plan.newCats.map(c=>esc(c.name)).join("、")}</div>`;
  if(plan.memAdds.length||plan.memUpdates.length)h+=`<div class="note">部員名簿：追加 ${plan.memAdds.length}人／更新 ${plan.memUpdates.length}人</div>`;
  if(u)h+=`<div class="muted" style="margin-top:8px">更新される取引（先頭5件）</div>`+plan.updates.slice(0,5).map(x=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--line)">${esc(x.old.date)} ${esc(x.old.description)} → ${esc(x.t.date)} ${esc(x.t.description)} ${yen(x.t.amount)}</div>`).join("");
  if(n)h+=`<div class="muted" style="margin-top:8px">追加される取引（先頭5件）</div>`+plan.adds.slice(0,5).map(t=>`<div style="font-size:12px;padding:4px 0;border-bottom:1px solid var(--line)">${esc(t.date)} ${esc(t.description)}<b style="float:right">${t.kind==="income"?"+":"−"}${yen(t.amount)}</b></div>`).join("");
+ if(plan.cands.length)h+=`<div class="note warn" style="margin-top:10px"><b>重複の可能性がある行（${plan.cands.length}件）</b><br>日付・科目・金額・摘要・相手先が同じ行です。<b>追加する行にチェック</b>を入れてください。<div class="actions" style="margin:6px 0"><button class="btn" type="button" onclick="candAll(true)">すべて追加</button><button class="btn" type="button" onclick="candAll(false)">すべて外す</button></div>`+plan.cands.map((c,i)=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:12.5px"><input type="checkbox" class="candck" data-i="${i}" ${c.on?"checked":""} style="width:auto;margin-top:3px"><span>${esc(c.t.date)} ${esc(c.t.description)} <b>${c.t.kind==="income"?"+":"−"}${yen(c.t.amount)}</b><br><span class="muted">${esc(c.why)}</span></span></label>`).join("")+`</div>`;
  if(plan.errors.length)h+=`<div class="note bad" style="margin-top:10px"><b>取り込めない行（修正して再度取り込めます）</b><br>${plan.errors.slice(0,15).map(e=>esc(e.where)+"：" +esc(e.msg)).join("<br>")}${plan.errors.length>15?`<br>ほか${plan.errors.length-15}件`:""}</div>`;
  if(plan.warns.length)h+=`<div class="note warn">${plan.warns.slice(0,5).map(esc).join("<br>")}</div>`;
  if(!ok&&!plan.errors.length)h+=`<div class="note">追加・更新する内容はありません。</div>`;
  $("impBody").innerHTML=h;$("impOk").style.display=ok?"":"none";$("impOk").textContent=plan.errors.length?"エラー行を除いて取り込む":"取り込む";$("dlgImport").showModal()}
 $("impCancel").onclick=()=>{importPlan=null;$("dlgImport").close()};
+window.candAll=on=>document.querySelectorAll(".candck").forEach(c=>c.checked=on);
 $("impOk").onclick=()=>{const p=importPlan;if(!p)return;
+ const candAdded=[...document.querySelectorAll(".candck")].filter(c=>c.checked).map(c=>p.cands[+c.dataset.i].t);candAdded.forEach(t=>p.adds.push(t));
  p.newCats.forEach(c=>{const o={name:c.name,kind:c.kind};if(c.kind!=="income")o.level=DEFAULT_LEVEL[c.name]||"normal";data.categories.push(o)});
  p.memAdds.forEach(m=>data.members.push(m));p.memUpdates.forEach(m=>{const i=data.members.findIndex(x=>x.id===m.id);if(i>=0){data.members[i]=m;data.transactions.forEach(t=>{if(t.memberId===m.id)t.party=m.name})}});
  p.updates.forEach(x=>{const i=data.transactions.findIndex(t=>t.id===x.old.id);if(i>=0){const nt=Object.assign({},x.old,x.t,{created:x.old.created});if(!nt.memberId){delete nt.memberId;delete nt.dueMonth}data.transactions[i]=nt}});
@@ -733,6 +752,63 @@ $("xlsxImport").onchange=async e=>{const f=e.target.files[0];e.target.value="";i
   const plan=buildPlan(wb);st.textContent="";showPlan(plan,f.name)}
  catch(err){console.error(err);st.textContent="";alert("Excelを読み込めませんでした。\n"+(err&&err.message&&/[\u3040-\u30ff\u4e00-\u9fff]/.test(err.message)?err.message:"ファイルが壊れているか、.xlsx形式ではありません。このアプリで出力したExcelファイルを選んでください。"))}};
 $("clearAll").onclick=()=>{if(confirm("全取引を削除します（部員名簿は残ります）。事前にバックアップを保存しましたか？")&&confirm("本当に全取引を削除しますか？")){data.transactions=[];save()}};
+
+/* ---------- v1.3.0：管理先ルール・お知らせ・突合・入力チェック ---------- */
+const EST_TAG=' <span class="tag" style="background:#fff3d6;color:#8a5a00">日付は推定</span>';
+function defAccount(method){return method==="現金"?"現金":method==="その他"?null:"チーム口座"}
+function acctMismatch(){return data.transactions.filter(t=>{const d=defAccount(t.method);return d&&t.account!==d})}
+window.tidyAccounts=()=>{const L=acctMismatch();if(!L.length)return alert("管理先は、すべて入出金方法に合わせて整っています。");
+ const c={};L.forEach(t=>{const k=t.account+" → "+defAccount(t.method);c[k]=(c[k]||0)+1});
+ if(!confirm("管理先を入出金方法に合わせて整理します（"+L.length+"件）。\n\n"+Object.entries(c).map(([k,v])=>"・"+k+"："+v+"件").join("\n")+"\n\nルール：現金は「現金」、振込・口座引落・カード・電子決済は「チーム口座」。\n※設定画面の「整理を元に戻す」で戻せます。"))return;
+ S().acctUndo=L.map(t=>({id:t.id,account:t.account}));L.forEach(t=>{t.account=defAccount(t.method)});save();alert(L.length+"件の管理先を整理しました。")};
+window.undoTidy=()=>{const u=S().acctUndo;if(!u||!u.length)return;if(!confirm("直前の管理先の整理（"+u.length+"件）を元に戻します。"))return;const m=new Map(u.map(x=>[x.id,x.account]));data.transactions.forEach(t=>{if(m.has(t.id))t.account=m.get(t.id)});delete S().acctUndo;save()};
+function renderExtra(){
+ const lb=S().lastBackup,days=lb?Math.floor((Date.parse(today)-Date.parse(lb))/864e5):null,late=!lb||days>30;
+ let h="";
+ if(late)h+=`<div class="note warn"><b>バックアップを保存してください。</b> ${lb?"最後のバックアップは "+esc(lb)+"（"+days+"日前）です。":"まだバックアップを保存していません。"} <button class="btn primary" type="button" onclick="switchTab('settings')">バックアップへ</button></div>`;
+ else h+=`<div class="muted" style="font-size:12px;margin:0 0 8px">最終バックアップ：${esc(lb)}（${days===0?"今日":days+"日前"}）</div>`;
+ const mm=acctMismatch().length;if(mm)h+=`<div class="note warn">管理先が入出金方法とそろっていない取引が ${mm}件あります。 <button class="btn" type="button" onclick="tidyAccounts()">整理する</button></div>`;
+ $("notices").innerHTML=h;
+ $("bkLine").innerHTML=(lb?`最終バックアップ：<b>${esc(lb)}</b>（${days===0?"今日":days+"日前"}）`:"まだバックアップを保存していません。")+(late?`<br><b class="red">30日以上バックアップがありません。下のボタンで保存してください。</b>`:"");
+ $("undoTidyBtn").style.display=(S().acctUndo&&S().acctUndo.length)?"":"none";
+ renderRecon()}
+function entryWarnings(t,old){const w=[],others=data.transactions.filter(x=>x.id!==t.id),amt=Number(t.amount);
+ const same=others.filter(x=>x.kind===t.kind&&x.date===t.date&&x.category===t.category&&Number(x.amount)===amt);
+ if(same.length&&(!old||old.date!==t.date||old.category!==t.category||Number(old.amount)!==amt))w.push("同じ日・同じ科目・同じ金額（"+yen(amt)+"）の取引がすでに"+same.length+"件あります。\n（"+same[0].description+"）\n二重登録ではありませんか？");
+ if(!old||Number(old.amount)!==amt){const hist=others.filter(x=>x.kind===t.kind&&x.category===t.category&&x.category!==REF_CAT).map(x=>Number(x.amount)).sort((a,b)=>a-b);
+  if(hist.length>=4){const med=hist[Math.floor(hist.length/2)];if(amt>=med*10||amt*10<=med)w.push("金額が桁違いに見えます。\n「"+t.category+"」の中央値は "+yen(med)+" ですが、今回は "+yen(amt)+" です。\n0の数を確認してください。")}
+  else if(amt>=1000000)w.push("金額が "+yen(amt)+" です。0の数を確認してください。")}
+ return w}
+/* 紙の帳簿との突合 */
+const prevYm=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5);return m===1?(y-1)+"-12":y+"-"+pad(m-1)};
+const nextYm=ym=>{const y=+ym.slice(0,4),m=+ym.slice(5);return m===12?(y+1)+"-01":y+"-"+pad(m+1)};
+const sgn=t=>t.kind==="income"?Number(t.amount):-Number(t.amount);
+function monthEndBal(ym){const end=ym+"-31";let b=Number(S().opening);data.transactions.forEach(t=>{if(t.date<=end)b+=sgn(t)});return b}
+function reconCands(ym,diff,nextDiff){const cur=data.transactions.filter(t=>t.date.startsWith(ym)),nxt=data.transactions.filter(t=>t.date.startsWith(nextYm(ym))),out=[],seen=new Set();
+ const add=(list,why)=>{const k=list.map(x=>x.id).join();if(seen.has(k))return;seen.add(k);out.push({list,why})};
+ cur.concat(nxt).filter(t=>t.dateEst).forEach(t=>add([t],"日付は推定の行"));
+ if(diff!==0&&nextDiff!==undefined&&nextDiff!==null&&nextDiff===diff)return out;
+ if(diff!==0){
+  cur.forEach(t=>{if(sgn(t)===diff)add([t],"この月の取引。紙では翌月のページに書いた可能性")});
+  nxt.forEach(t=>{if(-sgn(t)===diff)add([t],"翌月の取引。紙では今月のページに書いた可能性")});
+  if(out.filter(o=>o.why!=="日付は推定の行").length===0&&cur.length<=150)for(let i=0;i<cur.length;i++)for(let j=i+1;j<cur.length;j++)if(sgn(cur[i])+sgn(cur[j])===diff)add([cur[i],cur[j]],"この2件の合計が差額と一致（紙では翌月のページ？）")}
+ return out}
+let reconY=null;
+function renderRecon(){const sel=$("reconYear");if(!sel)return;
+ const ys=[...new Set(data.transactions.map(t=>fiscalYear(t.date)).concat([curFY()]))].sort((a,b)=>b-a);
+ if(reconY===null||!ys.includes(reconY))reconY=curFY();
+ sel.innerHTML=ys.map(y=>`<option value="${y}" ${y===reconY?"selected":""}>${y}年度</option>`).join("");
+ const pb=S().paperBal||{},ms=fyMonths(reconY),rows=[];let ndiff=0,nin=0,prevD=0;
+ const dif=ym=>pb[ym]===undefined||pb[ym]===""?null:monthEndBal(ym)-Number(pb[ym]);
+ ms.forEach((ym,i)=>{const app=monthEndBal(ym),d=dif(ym),nd=i<11?dif(ms[i+1]):dif(nextYm(ym));let cell="";
+  if(d!==null){nin++;if(d!==0){ndiff++;const pd=dif(prevYm(ym)),delta=d-(pd||0),cont=pd!==null&&pd!==0&&d===pd,cs=cont?[]:reconCands(ym,d,nd);
+   const persists=nd!==null&&nd===d;
+   cell=(cont?`<div>前の月からの差（${yen(d)}）が続いています。この月に新しい差は生じていません。</div>`:persists?`<div>差は翌月以降も残っています。${pd===null?"前の月の紙の残高も入力すると、差が生じた月を絞り込めます。":"この月に "+yen(delta)+" の差が新しく生じています。この月の取引の<b>金額の書き間違い・記入漏れ</b>を確認してください。"}</div>`:nd===0?`<div>差は翌月に解消しています。<b>月またぎ（ページの日付のずれ）</b>の可能性が高いです。</div>`:`<div>差があります。</div>`)+cs.slice(0,6).map(c=>`<div class="muted" style="font-size:12px;margin-top:3px">・${c.list.map(t=>esc(t.date)+" "+esc(t.description)+" "+(t.kind==="income"?"+":"−")+yen(t.amount)).join(" ／ ")}<br>　<i>${esc(c.why)}</i></div>`).join("")+(cs.length>6?`<div class="muted" style="font-size:12px">ほか${cs.length-6}件の候補</div>`:"")}
+   else cell='<span class="green">一致</span>';prevD=d}
+  rows.push(`<tr><td>${mLabel(ym)}</td><td class="num"><input type="number" class="reconIn" data-ym="${ym}" value="${pb[ym]??""}" placeholder="未入力" style="width:120px;text-align:right"></td><td class="num">${yen(app)}</td><td class="num ${d?"red":""}">${d===null?"－":yen(d)}</td><td>${cell}</td></tr>`)});
+ $("reconBody").innerHTML=rows.join("");
+ $("reconSum").textContent=nin?`入力済み ${nin}か月のうち、差があるのは ${ndiff}か月です。`:"紙の月末残高を入力してください（月ごとに、確認できる月だけで構いません）。"}
+document.addEventListener("change",e=>{const el=e.target;if(el.id==="reconYear"){reconY=+el.value;renderRecon()}else if(el.classList&&el.classList.contains("reconIn")){const pb=S().paperBal=S().paperBal||{};if(el.value==="")delete pb[el.dataset.ym];else pb[el.dataset.ym]=Math.round(Number(el.value));persist();renderRecon()}});
 $("date").value=today;renderAll();
 
 /* ---------- PWA ---------- */
