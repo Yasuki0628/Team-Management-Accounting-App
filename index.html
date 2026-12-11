@@ -325,7 +325,24 @@ function ledgerRows(){const y=$("filterYear").value,m=$("filterMonth").value,k=$
  const all=sorted();let balance=Number(S().opening);const bal={};all.forEach(t=>{balance+=t.kind==="income"?Number(t.amount):-Number(t.amount);bal[t.id]=balance});
  const ts=all.filter(t=>(!y||fiscalYear(t.date)===Number(y))&&(!m||t.date.slice(5,7)===m)&&(!k||t.kind===k)&&(!c||t.category===c)&&(!e||t.event===e)&&(!q||[t.description,t.party,t.memo,t.event,t.receipt].join(" ").toLowerCase().includes(q)));
  return{ts,bal}}
-function renderLedger(){const{ts,bal}=ledgerRows();$("ledgerBody").innerHTML=ts.length?ts.map(t=>`<tr><td>${esc(t.date)}</td><td><b>${esc(t.description)}</b><div class="muted">${esc(t.party||"")} ${t.event?`<span class="tag ev">${esc(t.event)}</span>`:""}</div></td><td><span class="tag ${t.kind==="expense"?"out":""}">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="num green">${t.kind==="income"?yen(t.amount):""}</td><td class="num red">${t.kind==="expense"?yen(t.amount):""}</td><td class="num">${yen(bal[t.id])}</td><td><button class="btn" onclick="editTx('${t.id}')">編集</button> <button class="btn danger" onclick="deleteTx('${t.id}')">削除</button></td></tr>`).join(""):'<tr><td colspan="8" class="empty">該当する取引はありません。</td></tr>'}
+function dueGroups(ts,bal){const out=[];let i=0;
+ while(i<ts.length){const t=ts[i];
+  if(t.kind==="income"&&t.memberId&&t.dueMonth){let j=i+1;
+   while(j<ts.length&&ts[j].kind==="income"&&ts[j].memberId===t.memberId&&ts[j].dueMonth&&ts[j].date===t.date&&ts[j].method===t.method&&ts[j].account===t.account)j++;
+   if(j-i>=2){const g=ts.slice(i,j),by={};g.map(x=>x.dueMonth).sort().forEach(ym=>{(by[ym.slice(0,4)]=by[ym.slice(0,4)]||[]).push(+ym.slice(5)+"月")});
+    const m=data.members.find(x=>x.id===t.memberId),name=m?m.name:(t.party||"");
+    out.push({g,t,description:(t.category===DUES_CAT?"部費":t.category)+" "+Object.keys(by).map(y=>y+"年("+by[y].join(",")+"分)").join("、")+(name?" "+name:""),party:name,amount:g.reduce((s,x)=>s+Number(x.amount),0),bal:bal[g[g.length-1].id]});i=j;continue}}
+  out.push({g:[t],t,description:t.description,party:t.party||"",amount:Number(t.amount),bal:bal[t.id]});i++}
+ return out}
+let dgSeq=0;
+window.toggleDG=n=>document.querySelectorAll(".dg"+n).forEach(r=>r.hidden=!r.hidden);
+window.deleteGroup=ids=>{const a=ids.split(",");if(confirm("部費の入金記録 "+a.length+"件（まとめて表示中）をすべて削除します。納入状況も未納に戻ります。\n個別に直したい場合は「内訳」から操作してください。\nよろしいですか？")){data.transactions=data.transactions.filter(t=>!a.includes(t.id));save()}};
+function renderLedger(){const{ts,bal}=ledgerRows();dgSeq=0;
+ const btn=id=>`<button class="btn" onclick="editTx('${id}')">編集</button> <button class="btn danger" onclick="deleteTx('${id}')">削除</button>`;
+ $("ledgerBody").innerHTML=ts.length?dueGroups(ts,bal).map(r=>{const t=r.t,multi=r.g.length>1,n=++dgSeq;
+  const head=`<tr><td>${esc(t.date)}</td><td><b>${esc(r.description)}</b><div class="muted">${esc(r.party)} ${t.event?`<span class="tag ev">${esc(t.event)}</span>`:""}${multi?`<span class="tag">${r.g.length}か月分まとめて</span>`:""}</div></td><td><span class="tag ${t.kind==="expense"?"out":""}">${esc(t.category)}</span></td><td>${esc(t.method)}</td><td class="num green">${t.kind==="income"?yen(r.amount):""}</td><td class="num red">${t.kind==="expense"?yen(r.amount):""}</td><td class="num">${yen(r.bal)}</td><td>${multi?`<button class="btn" onclick="toggleDG(${n})">内訳</button> <button class="btn danger" onclick="deleteGroup('${r.g.map(x=>x.id).join(",")}')">削除</button>`:btn(t.id)}</td></tr>`;
+  const det=multi?r.g.map(x=>`<tr class="dg${n}" hidden style="background:#f6f9f7"><td></td><td class="muted">└ ${esc(x.description)}</td><td></td><td></td><td class="num green">${yen(x.amount)}</td><td></td><td class="num muted">${yen(bal[x.id])}</td><td>${btn(x.id)}</td></tr>`).join(""):"";
+  return head+det}).join(""):'<tr><td colspan="8" class="empty">該当する取引はありません。</td></tr>'}
 
 /* ---------- 描画：部費 ---------- */
 const duesY=()=>Number($("duesYear").value||curFY());
@@ -484,7 +501,7 @@ function reportLedger(){const{ts,bal}=ledgerRows(),parts=[];if($("filterYear").v
  const t=totals(ts);
  showImages("金銭出納帳",parts.length?parts.join(" ／ "):"全期間",[
   {t:"cards",items:[{label:"収入合計",value:yen(t.income),c:"#246b53"},{label:"支出合計",value:yen(t.expense),c:"#b74747"},{label:"差引",value:yen(t.income-t.expense)},{label:"件数",value:ts.length+"件"}]},{t:"gap",h:6},
-  {t:"table",fs:19,cols:[{h:"日付",w:118},{h:"摘要",w:330},{h:"科目",w:170},{h:"収入",w:120,a:"r"},{h:"支出",w:120,a:"r"},{h:"残高",w:126,a:"r"}],rows:ts.map(x=>[x.date,x.description+(x.party&&x.party!==x.description?"（"+x.party+"）":""),x.category,{t:x.kind==="income"?yen(x.amount):"",c:"#246b53"},{t:x.kind==="expense"?yen(x.amount):"",c:"#b74747"},yen(bal[x.id])])}],"出納帳_"+today)}
+  {t:"table",fs:19,cols:[{h:"日付",w:118},{h:"摘要",w:330},{h:"科目",w:170},{h:"収入",w:120,a:"r"},{h:"支出",w:120,a:"r"},{h:"残高",w:126,a:"r"}],rows:dueGroups(ts,bal).map(r=>{const x=r.t;return[x.date,r.description+(r.party&&!r.description.includes(r.party)?"（"+r.party+"）":""),x.category,{t:x.kind==="income"?yen(r.amount):"",c:"#246b53"},{t:x.kind==="expense"?yen(r.amount):"",c:"#b74747"},yen(r.bal)]})}],"出納帳_"+today)}
 function signBlock(){return{t:"custom",h:130,draw:(c,y)=>{const bw=(CW-20)/2;["会計担当者","監査（確認者）"].forEach((lb,i)=>{const x=RM+i*(bw+20);c.strokeStyle="#9fb3a8";c.lineWidth=1.5;c.strokeRect(x,y+10,bw,100);c.fillStyle="#718078";c.font=`18px ${FONT}`;c.fillText(lb,x+12,y+34);if(i===0&&S().treasurer){c.fillStyle="#1e2b26";c.font=`24px ${FONT}`;c.fillText(S().treasurer,x+12,y+84)}c.fillStyle="#9fb3a8";c.font=`18px ${FONT}`;c.textAlign="right";c.fillText("印",x+bw-14,y+98);c.textAlign="left"})}}}
 function reportSummary(){const y=Number($("summaryYear").value||curFY()),D=summaryData(y),ts=D.ts,ms=fyMonths(y);let run=D.opening;
  const mrows=ms.map(ym=>{const v=totals(ts.filter(t=>t.date.startsWith(ym)));run+=v.income-v.expense;return[mLabel(ym),{t:yen(v.income),c:"#246b53"},{t:yen(v.expense),c:"#b74747"},yen(v.income-v.expense),yen(run)]});
